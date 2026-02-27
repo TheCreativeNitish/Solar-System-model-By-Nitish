@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solar System 3D — Interactive Simulation</title>
+  <meta name="description"
+    content="An interactive 3D Solar System simulation featuring all 8 planets with accurate Keplerian orbits, moons, rings, and real astronomical data." />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js r147 stable (unpkg CDN) -->
+  <script src="https://unpkg.com/three@0.147.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body>
+
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-ring"></div>
+    <h1>Solar System</h1>
+    <p>Initialising simulation…</p>
+  </div>
+
+  <!-- 3D Canvas -->
+  <canvas id="canvas"></canvas>
+
+  <!-- Planet Labels overlay -->
+  <div id="labels"></div>
+
+  <!-- Title -->
+  <div id="title-badge">Solar System · 3D Simulation</div>
+
+  <!-- Speed Indicator -->
+  <div id="speed-badge">
+    🌍 Orbit Speed: <span id="speed-val">1×</span>
+  </div>
+
+  <!-- Info Panel (slides in on planet click) -->
+  <div id="info-panel" role="dialog" aria-label="Planet information">
+    <button id="info-close" aria-label="Close"
+      onclick="document.getElementById('info-panel').classList.remove('visible')">✕</button>
+    <div id="info-icon"></div>
+    <div id="info-name">—</div>
+    <div id="info-desc"></div>
+    <div class="info-divider"></div>
+    <table id="info-table"></table>
+  </div>
+
+  <!-- Keyboard Hint -->
+  <div id="key-hint">
+    <h4>Controls</h4>
+    <div><kbd>Q</kbd> Speed Up &nbsp; <kbd>A</kbd> Slow Down</div>
+    <div><kbd>P</kbd> Pause / Resume</div>
+    <div><kbd>L</kbd> Toggle Labels</div>
+    <div><kbd>O</kbd> Toggle Orbits</div>
+    <div><kbd>Esc</kbd> Reset Focus</div>
+    <div style="margin-top:6px;font-size:10px;opacity:0.6">Click any planet for info</div>
+  </div>
+
+  <!-- HUD Controls -->
+  <div id="hud">
+    <button class="hud-btn" id="btn-slower" title="Slow Down (A)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="19 20 9 12 19 4" />
+        <line x1="5" y1="19" x2="5" y2="5" />
+      </svg>
+      Slower
+    </button>
+    <button class="hud-btn" id="btn-pause" title="Pause / Resume (P)">
+      <svg id="pause-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="4" width="4" height="16" />
+        <rect x="14" y="4" width="4" height="16" />
+      </svg>
+      <span id="pause-label">Pause</span>
+    </button>
+    <button class="hud-btn" id="btn-faster" title="Speed Up (Q)">
+      Faster
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="5 4 15 12 5 20" />
+        <line x1="19" y1="4" x2="19" y2="20" />
+      </svg>
+    </button>
+
+    <div class="hud-sep"></div>
+
+    <button class="hud-btn" id="btn-labels" title="Toggle Labels (L)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+        <line x1="7" y1="7" x2="7.01" y2="7" />
+      </svg>
+      Labels
+    </button>
+    <button class="hud-btn" id="btn-orbits" title="Toggle Orbit Lines (O)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10" />
+      </svg>
+      Orbits
+    </button>
+    <button class="hud-btn" id="btn-reset" title="Reset Camera (Esc)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+      Reset
+    </button>
+    <button class="hud-btn" id="btn-next-planet" title="Go to Next Planet">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <polyline points="5 4 15 12 5 20" />
+      </svg>
+      Next Planet
+    </button>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // Hide loader once the script starts
+      const loader = document.getElementById('loader');
+
+      // Load solar-system.js (which auto-inits using global THREE)
+      const s = document.createElement('script');
+      s.src = './js/solar-system.js';
+      s.onload = function () {
+        loader.style.opacity = '0';
+        setTimeout(() => loader.style.display = 'none', 800);
+        wireHUD();
+      };
+      s.onerror = function (err) {
+        loader.innerHTML = '<p style="color:#f66;text-align:center;padding:20px">⚠️ Failed to load simulation.<br>Please open this page via a local server:<br><code style="color:#aaf">python -m http.server 8080</code></p>';
+        console.error('solar-system.js failed to load', err);
+      };
+      document.body.appendChild(s);
+    });
+
+    function wireHUD() {
+      const sc = window.solarControls;
+      document.getElementById('btn-slower').addEventListener('click', () => { sc.slowerOrbit(); syncSpeedBadge(); });
+      document.getElementById('btn-faster').addEventListener('click', () => { sc.fasterOrbit(); syncSpeedBadge(); });
+      document.getElementById('btn-pause').addEventListener('click', () => { sc.togglePause(); });
+      document.getElementById('btn-reset').addEventListener('click', () => sc.resetCamera());
+      let labelsOn = true;
+      document.getElementById('btn-labels').addEventListener('click', () => {
+        sc.toggleLabels();
+        labelsOn = !labelsOn;
+        document.getElementById('btn-labels').style.opacity = labelsOn ? '1' : '0.4';
+      });
+      let orbitsOn = true;
+      document.getElementById('btn-orbits').addEventListener('click', () => {
+        sc.toggleOrbits();
+        orbitsOn = !orbitsOn;
+        document.getElementById('btn-orbits').style.opacity = orbitsOn ? '1' : '0.4';
+      });
+      // Next Planet button
+      document.getElementById('btn-next-planet').addEventListener('click', () => {
+        if (window.solarControls && window.solarControls.nextPlanet) {
+          window.solarControls.nextPlanet();
+        }
+      });
+      // Poll speed value from the simulation
+      window.addEventListener('keydown', e => {
+        if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'a') {
+          setTimeout(syncSpeedBadge, 20);
+        }
+      });
+      setInterval(syncSpeedBadge, 500);
+    }
+
+    function syncSpeedBadge() {
+      const spd = window.solarControls && window.solarControls.getSpeed ? window.solarControls.getSpeed() : null;
+      if (spd !== null && spd !== undefined) {
+        const v = spd < 1 ? spd.toFixed(2) : spd < 10 ? spd.toFixed(1) : Math.round(spd);
+        document.getElementById('speed-val').textContent = v + '×';
+      }
+    }
+  </script>
+</body>
+
+</html>
